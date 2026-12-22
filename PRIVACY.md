@@ -22,7 +22,10 @@
 - **The element zapper** ("Hide something on this page" / "Zap once") is injected only into the tab you opened the
   popup on, and only when you click the button (the browser's "activeTab" access). It looks at the page in your
   browser to work out a selector for what you point at. "Hide" saves that rule (`site##selector`) in My filters;
-  "Zap once" saves nothing. Nothing is sent anywhere.
+  "Zap once" saves nothing. Since 1.9 it also highlights the other elements the selector matches on the page and lets
+  you narrow the selector before saving - all inside the page in your browser. Nothing is sent anywhere.
+- **Regional lists** (1.9, off by default): like the other lists, they are built into Shield when a new version is
+  built and ship inside the extension; switching one on downloads nothing and tells nobody which one you chose.
 - **My filters** (the options page) are converted inside the extension when you save them and handed to the browser as
   its own rules. Export writes them to a text file on your PC; import reads a file you pick. They are never uploaded.
 - **Cookie banners answered** ("Handle cookie banners"): on the sites the uBlock cookie list names, Shield's clicker
@@ -51,7 +54,7 @@
   sent anywhere.
 - **The popup's "N cookie banners answered here"** comes from the stats above (the clicks are counted per site since
   1.5), for the last 30 days.
-- **What is stored, on your PC only** (browser extension storage): whether sharing with the Hallow apps is on (with the random profile id and when it last reached the bridge), your blocking level, which lists you switched off,
+- **What is stored, on your PC only** (browser extension storage): whether sharing with the Hallow apps is on (with the random profile id and when it last reached the bridge), your blocking level, which lists you switched off (and which regional lists you switched on),
   the cookie-banner and annoyance switches, the sites you set to Strict, Off (paused), No hiding or Blocking only, the
   step "Try fixing this site" is on, My filters (including what you hid with the zapper) and the stats above (with
   cookie banners answered per site).

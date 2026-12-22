@@ -1,6 +1,7 @@
 // Hallow Shield popup: this site (Strict / Normal / Off - Off is the same as Pause) and what was blocked on it, the blocking level, the cookie-banner and
 // annoyance switches, the element zapper and My filters, the lists (Advanced), and "Report a broken site" (copies the details to your clipboard - Shield sends nothing anywhere).
-import { siteOf, validDomain, siteModeOf, withSiteMode, LEVELS, DEFAULT_LEVEL, PAUSE_BASE, USER_BASE, STRICT_BASE, MODE_KEYS, FIX_STEPS, MODE_LABEL } from './shared.js';
+import { siteOf, validDomain, siteModeOf, withSiteMode, LEVELS, DEFAULT_LEVEL, PAUSE_BASE, USER_BASE, STRICT_BASE, MODE_KEYS, FIX_STEPS, MODE_LABEL, groupOn, isRegional } from './shared.js';
+import { regionalUI } from './regional.js';
 const ext = globalThis.browser ?? chrome;
 const $ = id => document.getElementById(id);
 
@@ -59,7 +60,7 @@ showLevel();
 
 // cookie banners (on by default) and other annoyances (off by default): each switch turns a group of lists on or off
 const GROUPS = ['cookies', 'annoyances'];
-const groupIsOn = g => g === 'cookies' ? s.cookies !== false : g === 'annoyances' ? s.annoyances === true : true;
+const groupIsOn = g => groupOn(s, g);   // (1.9: a regional list's group is on only once that list is switched on)
 function showGroups() {
   for (const g of GROUPS) for (const box of document.querySelectorAll(`input[data-group="${g}"]`)) box.checked = groupIsOn(g);
   for (const lab of document.querySelectorAll('#lists label[data-in]')) lab.classList.toggle('off', !groupIsOn(lab.dataset.in));
@@ -90,6 +91,7 @@ const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : Stri
 const GROUP_TITLE = { main: 'Ads, privacy and security', cookies: 'Cookie banners: hide + reject (on by default)', annoyances: 'Annoyances (off by default)' };
 let lastGroup = '';
 for (const [id, l] of Object.entries(meta.lists)) {
+  if (isRegional(id)) continue;   // 1.9: below, in their own group
   const g = l.group || 'main';
   if (g !== lastGroup) {
     lastGroup = g;
@@ -110,6 +112,14 @@ for (const [id, l] of Object.entries(meta.lists)) {
   const n = document.createElement('span'); n.className = 'n'; n.textContent = fmt(meta.rulesets[id]?.rules || 0) + ' rules';
   n.title = `${l.network} network filters, ${l.cosmetic} cosmetic, ${l.scriptlets} scriptlets - version ${l.version}`;
   lab.append(box, name, n); $('lists').append(lab);
+}
+// 1.9: regional lists - off by default, each one only if it fits in the browser's guaranteed rules (regional.js)
+if (Object.keys(meta.lists).some(isRegional)) {
+  const h = document.createElement('div'); h.className = 'group'; h.textContent = 'Regional lists (off by default)';
+  const box = document.createElement('div'); box.id = 'regional';
+  const note = document.createElement('p'); note.id = 'regionalRoom'; note.className = 'muted small';
+  $('lists').append(h, box, note);
+  await regionalUI({ box, note, meta, storage: ext.storage.local, onChange: lists => { s.lists = lists; } });
 }
 showGroups();
 const fb = Object.entries(s.fallback || {});

@@ -6,6 +6,7 @@
     <nav class="tabs" role="tablist" aria-label="Options">
       <a href="#filters" role="tab" data-tab="filters">My filters</a>
       <a href="#sites" role="tab" data-tab="sites">Sites</a>
+      <a href="#lists" role="tab" data-tab="lists">Lists</a>
       <a href="#stats" role="tab" data-tab="stats">Stats</a>
     </nav>
   </header>
@@ -58,6 +59,21 @@
     </section>
     </div>
 
+    <div class="pane" data-pane="lists" hidden>
+    <section>
+      <h1>Regional lists</h1>
+      <p class="muted">Lists for sites in one language, on top of the lists Shield always uses. All of them are off until
+        you switch one on (here or in the popup under <b>Advanced</b>). A list's hiding filters and page fixes only run
+        while it is on. Like the other lists, they are built into Shield and update with new Shield versions - nothing is
+        downloaded.</p>
+      <p class="muted small">The browser guarantees every extension 30,000 blocking rules. The other lists keep their
+        share (counted as if all of them were on), and the regional lists get what is left: Shield won't switch on a list
+        that doesn't fit, so switch another one off first.</p>
+      <div id="regional" class="regional"></div>
+      <p id="regionalRoom" class="small" role="status"></p>
+    </section>
+    </div>
+
     <div class="pane" data-pane="stats" hidden>
     <section>
       <h1>Stats</h1>
@@ -105,7 +121,7 @@
           <li>The blocked host is only known when the rule that blocked it names one host. Many hosts share one rule
             (that's how Shield fits the lists into the browser's limits); those are counted as "shared host rules".</li>
           <li>The site is the tab's site at the time; requests from service workers or closed tabs count without a site.</li>
-          <li>"Ads" are the uBlock filters, EasyList and Peter Lowe's lists; "trackers" EasyPrivacy and uBlock Privacy;
+          <li>"Ads" are the uBlock filters, EasyList, Peter Lowe's list and the regional lists; "trackers" EasyPrivacy and uBlock Privacy;
             the rest is "other". A request two lists would block is counted once, for the list the browser used.</li>
           <li>Cookie-banner clicks are counted by Shield itself, one per "Reject" (or "settings", then "Reject") click.</li>
         </ul>

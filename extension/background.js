@@ -12,7 +12,7 @@
 //   - stats (options page): what the browser says it blocked, per day, kept in storage.local only
 //   - 1.5: sites left on "No hiding" / "Blocking only" by "Try fixing this site" (popup), the badge colour (follows the
 //     level, or the site's own mode), and procedural.js / clicker.js injected only into frames that need them
-import { cosmeticKeys, shardOf, onList, siteCosmetics, pauseRule, PAUSE_BASE, USER_BASE, USER_MAX, USER_REGEX_MAX, STRICT_BASE, STRICT_MAX, patternsFor, wantedRulesets, groupOn, siteOf, siteModeOf, withSiteMode, strictRule, validDomain, badgeColor, MODE_KEYS, LEVELS, DEFAULT_LEVEL } from './shared.js';
+import { cosmeticKeys, shardOf, onList, siteCosmetics, pauseRule, PAUSE_BASE, USER_BASE, USER_MAX, USER_REGEX_MAX, STRICT_BASE, STRICT_MAX, patternsFor, wantedRulesets, groupOn, siteOf, siteModeOf, withSiteMode, strictRule, validDomain, badgeColor, MODE_KEYS, LEVELS, DEFAULT_LEVEL, fittingLists } from './shared.js';
 import { compileUserFilters, zapLine } from './userfilters.js';
 import { emptyStats, addBlock, addClick, prune, summary, categoryOf, domainOfRule, hostOf, clicksOn } from './stats.js';
 import { familyReport, browserName, newProfileId, FAMILY_HOST } from './family.js';
@@ -38,7 +38,7 @@ const genericSet = g => {
 };
 const shards = new Map();
 const shard = (g, n) => { const k = g + n; if (!shards.has(k)) shards.set(k, json(`${dirOf(g)}cosmetic/${n}.json`).catch(() => ({}))); return shards.get(k); };
-const LIST_IDS = ['ublock-filters', 'easylist', 'easyprivacy', 'ublock-badware', 'ublock-privacy', 'ublock-unbreak', 'ublock-quick-fixes', 'plowe', 'ublock-cookies', 'easylist-cookies', 'ublock-annoyances', 'fanboy-annoyances', 'fanboy-social'];
+const LIST_IDS = ['ublock-filters', 'easylist', 'easyprivacy', 'ublock-badware', 'ublock-privacy', 'ublock-unbreak', 'ublock-quick-fixes', 'plowe', 'ublock-cookies', 'easylist-cookies', 'ublock-annoyances', 'fanboy-annoyances', 'fanboy-social', 'regional-de', 'regional-fr', 'regional-it', 'regional-es', 'regional-nl', 'regional-pl'];
 
 async function settings() {
   const s = await ext.storage.local.get({ paused: [], strict: [], noHide: [], blockOnly: [], level: null, lists: {}, cookies: true, annoyances: false, myFilters: '', ads: true, privacy: true, hide: true, debugNoRoom: [] });
@@ -50,6 +50,9 @@ async function settings() {
     await ext.storage.local.set({ level: s.level, lists: s.lists });
     await ext.storage.local.remove(['ads', 'privacy', 'hide']);
   }
+  // 1.9: regional lists (off unless switched on) only while they fit in the browser's guaranteed rules - the options
+  // page and the popup refuse one that doesn't; this covers settings that say more (for example after the lists grew)
+  try { s.lists = fittingLists(await meta(), s); } catch { }
   return s;
 }
 const isPaused = (s, host) => onList(host, s.paused);

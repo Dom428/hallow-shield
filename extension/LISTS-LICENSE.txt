@@ -12,13 +12,25 @@ filter lists. The lists are data with their own licenses; Hallow Shield's code i
       License: dual licensed under the GNU General Public License version 3 and the Creative Commons
       Attribution-ShareAlike 3.0 Unported license (https://creativecommons.org/licenses/by-sa/3.0/)
 
+  Regional lists (1.9, off unless you switch them on): EasyList Germany, EasyList Italy, EasyList Spanish,
+  EasyList Dutch and EasyList Polish
+      https://easylist.to/   by The EasyList authors and the lists' maintainers (downloaded from
+      https://easylist.to/easylistgermany/easylistgermany.txt and https://easylist-downloads.adblockplus.org/)
+      License: https://easylist.to/pages/licence.html - dual licensed under the GNU General Public License version 3
+      and the Creative Commons Attribution-ShareAlike 3.0 Unported license
+
+  Liste FR (regional, 1.9, off unless you switch it on)
+      https://github.com/easylist/listefr   by the Liste FR authors (downloaded from
+      https://easylist-downloads.adblockplus.org/liste_fr.txt)
+      License: Creative Commons Attribution-ShareAlike 3.0 Unported (https://creativecommons.org/licenses/by-sa/3.0/)
+
   Peter Lowe's Ad and tracking server list
       https://pgl.yoyo.org/adservers/   by Peter Lowe
       License: McRae General Public License (version 4.r53) - see the list's own page; free to use and redistribute
       with credit.
 
-The converted files are shared under the same terms as the lists they come from (for the EasyList-derived parts:
-Creative Commons Attribution-ShareAlike 3.0). They were changed: converted to the browser's declarativeNetRequest
+The converted files are shared under the same terms as the lists they come from (for the EasyList-derived parts
+and Liste FR: Creative Commons Attribution-ShareAlike 3.0). They were changed: converted to the browser's declarativeNetRequest
 format, CSS, JSON programs for procedural filters and arguments for Shield's own scriptlets; filters the browser
 can't use were left out. rules/meta.json names the list versions used and what was left out.
 

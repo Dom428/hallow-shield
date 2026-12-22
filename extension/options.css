@@ -71,3 +71,10 @@ button:disabled { opacity: .5; cursor: default; }
 .zapped li code { flex: 1; word-break: break-all; }
 .zapped li button { padding: 3px 10px; font-size: 12px; }
 .zapped:empty::after { content: 'Nothing yet.'; color: var(--muted); font-size: 12.5px; }
+/* 1.9: Lists - the regional lists and the room left in the browser's guaranteed rules */
+.regional label { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.regional label:first-child { border-top: 0; }
+.regional input { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.regional .n { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.regional label.nofit span { opacity: .55; }
+#regionalRoom.bad { color: var(--bad); }

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { convertList, validRule, preprocess, badfilters, merge } from './convert.mjs';
 import { SCRIPTLETS, siteBundle, coreBundle } from './scriptlets.mjs';
-import { LISTS, POPUPS, RULESET_IDS, ENV, GROUPS, COSMETIC_GROUPS, DEFAULT_ON, cosmeticGroup } from './lists.mjs';
+import { LISTS, POPUPS, RULESET_IDS, ENV, GROUPS, COSMETIC_GROUPS, DEFAULT_ON, cosmeticGroup, isRegional } from './lists.mjs';
 import { genericKey } from '../extension/shared.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +34,8 @@ const sample = args.includes('--sample');
 const given = {};
 for (let i = 0; i < args.length; i++) if (args[i] === '--list') { const [k, v] = args[++i].split('='); given[k] = v; }
 if (sample) Object.assign(given, { easylist: 'test/sample-ads.txt', easyprivacy: 'test/sample-privacy.txt', 'ublock-filters': 'test/sample-ublock.txt',
-  'easylist-cookies': 'test/sample-cookies.txt', 'ublock-cookies': 'test/sample-ublock-cookies.txt', 'fanboy-annoyances': 'test/sample-annoyances.txt', ...given });
+  'easylist-cookies': 'test/sample-cookies.txt', 'ublock-cookies': 'test/sample-ublock-cookies.txt', 'fanboy-annoyances': 'test/sample-annoyances.txt',
+  'regional-de': 'test/sample-regional-de.txt', ...given });
 const offline = sample || Object.keys(given).length > 0;
 
 // curl with retries (Node's fetch has crashed mid-download on CI runners)
@@ -79,7 +80,8 @@ fs.mkdirSync(path.join(OUT, 'sl'), { recursive: true });
 // 1. read and preprocess every list; $badfilter applies across lists (uBO's lists cancel EasyList filters this way)
 const texts = {};
 for (const list of LISTS) texts[list.id] = preprocess(await read(list), ENV);
-const bad = new Set(); for (const t of Object.values(texts)) for (const k of badfilters(t)) bad.add(k);
+// 1.9: a regional list's $badfilter only cancels its own filters (the list may be off; it mustn't change the others)
+const bad = new Set(); for (const [id, t] of Object.entries(texts)) if (!isRegional(id)) for (const k of badfilters(t)) bad.add(k);
 
 const meta = { built: new Date().toISOString(), sample, lists: {}, rulesets: {}, cosmetic: {}, groups: {}, scriptlets: {}, badfilters: bad.size };
 // cosmetic filters are kept per group ("main" = the ad and privacy lists; "cookies", "annoyances"), so the popup's
@@ -93,16 +95,17 @@ const sl = [];      // all scriptlet filters
 let popups = [], regexLeft = REGEX_MAX;
 const skippedAll = {};
 
-for (const list of LISTS) {
+function convertOne(list, maxRules) {
   const text = texts[list.id];
-  const { rules, popups: pop, cosmetic, scriptlets, stats } = convertList(text, { maxRules: PER_LIST_MAX, trusted: !!list.trusted, bad, maxRegex: regexLeft });
+  const own = list.regional ? new Set([...bad, ...badfilters(text)]) : bad;
+  const { rules, popups: pop, cosmetic, scriptlets, stats } = convertList(text, { maxRules, trusted: !!list.trusted, bad: own, maxRegex: regexLeft });
   regexLeft -= stats.regex;
   const g = cosmeticGroup(list), site = siteIn(g), generic = G[g].generic, specificGeneric = G[g].specificGeneric;
   const ruled = withIds(rules);
   const broken = ruled.filter(r => !validRule(r));
   if (broken.length) throw new Error(`${list.id}: ${broken.length} rules Chrome would refuse, e.g. ${JSON.stringify(broken[0])}`);
   fs.writeFileSync(path.join(OUT, list.id + '.json'), JSON.stringify(ruled));
-  popups.push(...pop);
+  if (!list.regional) popups.push(...pop);   // 1.9: a regional list's pop-up filters only apply with that list on
   for (const s of cosmetic.generic) generic.add(s);
   for (const s of cosmetic.genericExcept) genericExcept.add(s);
   for (const s of cosmetic.specificGeneric) specificGeneric.add(s);
@@ -118,16 +121,24 @@ for (const list of LISTS) {
   }
   for (const s of scriptlets) sl.push({ ...s, list: list.id, group: g });
   for (const [k, v] of Object.entries(stats.skipped)) skippedAll[k] = (skippedAll[k] || 0) + v;
-  meta.lists[list.id] = { name: list.name, group: list.cosmetic || null, defaultOn: DEFAULT_ON.includes(list.id), source: offline ? (given[list.id] || 'none') : list.urls[0], version: version(text), lines: stats.lines,
+  meta.lists[list.id] = { name: list.name, group: list.cosmetic || null, ...(list.regional ? { regional: true, lang: list.lang, cap: maxRules } : {}), defaultOn: DEFAULT_ON.includes(list.id), source: offline ? (given[list.id] || 'none') : list.urls[0], version: version(text), lines: stats.lines,
     network: stats.network, cosmetic: stats.cosmetic, scriptlets: stats.scriptlets, procedural: stats.procedural, badfiltered: stats.badfiltered, merged: stats.merged, dropped: stats.dropped };
   meta.rulesets[list.id] = { rules: ruled.length, allow: stats.allow, modify: stats.modify, regex: ruled.filter(r => r.condition.regexFilter).length };
   console.log(`${list.id}: ${ruled.length} rules (${stats.allow} exceptions, ${stats.modify} header/parameter, ${meta.rulesets[list.id].regex} regex), ` +
     `${stats.merged} merged, ${stats.dropped} over budget, ${stats.badfiltered} cancelled by $badfilter, ${stats.cosmetic} cosmetic, ${stats.scriptlets} scriptlets`);
 }
+for (const list of LISTS) if (!list.regional) convertOne(list, PER_LIST_MAX);
 popups = withIds(merge(popups));
 fs.writeFileSync(path.join(OUT, POPUPS.id + '.json'), JSON.stringify(popups));
 meta.rulesets[POPUPS.id] = { rules: popups.length, allow: 0, modify: 0, regex: 0 };
 console.log(`${POPUPS.id}: ${popups.length} rules`);
+// 1.9: the regional lists get what the others leave of the 30,000 guaranteed rules (every other ruleset counted as on,
+// pop-ups included); each one is capped to that, so it can always be switched on on its own (the options page and the
+// popup refuse a combination that doesn't fit)
+const reserved = Object.values(meta.rulesets).reduce((n, r) => n + r.rules, 0);
+meta.regionalRoom = Math.max(0, GUARANTEED - reserved);
+console.log(`room for regional lists: ${meta.regionalRoom} rules (the other lists take ${reserved})`);
+for (const list of LISTS) if (list.regional) convertOne(list, meta.regionalRoom);
 
 // 2. cosmetic files
 // main group: rules/generic.css, rules/cosmetic/...; the other groups: rules/<group>/generic.css, rules/<group>/cosmetic/...

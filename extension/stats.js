@@ -3,7 +3,7 @@
 // (which records), the options page (which shows) and the unit tests.
 //   stats = { v: 1, days: { 'YYYY-MM-DD': { ads, trackers, other, clicks, sites: { site: n }, domains: { host: n } } },
 //             since: ms, last: ms (newest matched-rule time already counted) }
-import { PAUSE_BASE, USER_BASE, STRICT_BASE } from './shared.js';
+import { PAUSE_BASE, USER_BASE, STRICT_BASE, isRegional } from './shared.js';
 
 export const STATS_DAYS = 30;
 const KEEP_PER_DAY = 300;   // sites / hosts kept per day (the biggest), so storage stays small
@@ -77,6 +77,7 @@ export function clicksOn(st, site, now = Date.now()) {
 }
 
 // which lists count as ads and which as trackers (the rest - badware, cookie banners, annoyances, My filters - "other")
+// 1.9: the regional lists (EasyList Germany, Liste FR, ...) are ad lists too
 const ADS = new Set(['ublock-filters', 'easylist', 'plowe', 'ublock-quick-fixes', 'ublock-unbreak', 'popups']);
 const TRACKERS = new Set(['easyprivacy', 'ublock-privacy']);
 // a matched rule -> 'ads' | 'trackers' | 'other', or null if it didn't block (exceptions, header / parameter rules)
@@ -91,7 +92,7 @@ export function categoryOf({ rulesetId, ruleId }, meta, notBlock = {}) {
   if (rulesetId === '_session') return null;
   const rs = meta.rulesets[rulesetId];
   if (!rs || ruleId <= rs.allow + rs.modify) return null;   // in each ruleset: exceptions first, then header/parameter rules, then blocks
-  return ADS.has(rulesetId) ? 'ads' : TRACKERS.has(rulesetId) ? 'trackers' : 'other';
+  return ADS.has(rulesetId) || isRegional(rulesetId) ? 'ads' : TRACKERS.has(rulesetId) ? 'trackers' : 'other';
 }
 // the host a rule blocks, when the rule names one ("||host^...", or one requestDomain); SHARED when it names several
 export function domainOfRule(rule) {

@@ -4,6 +4,7 @@
 // dynamic rules and hiding CSS. Export / import use a plain text file on this PC - nothing is sent anywhere.
 import { compileUserFilters } from './userfilters.js';
 import { MODE_KEYS, MODE_LABEL } from './shared.js';
+import { regionalUI } from './regional.js';
 const ext = globalThis.browser ?? chrome;
 const $ = id => document.getElementById(id);
 const box = $('filters');
@@ -117,14 +118,25 @@ ext.storage.onChanged.addListener((ch, area) => {
 });
 render(compile(saved));
 
-// ---- tabs: #filters, #sites, #stats ----
+// ---- tabs: #filters, #sites, #lists (1.9), #stats ----
 function showTab() {
-  const t = ['filters', 'sites', 'stats'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'filters';
+  const t = ['filters', 'sites', 'lists', 'stats'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'filters';
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== t;
   for (const a of document.querySelectorAll('.tabs a')) { a.classList.toggle('on', a.dataset.tab === t); a.setAttribute('aria-selected', a.dataset.tab === t); }
   if (t === 'stats') loadStats();
   if (t === 'sites') renderSites();
+  if (t === 'lists') renderLists();
 }
+
+// ---- 1.9: Lists - the regional lists (off by default), each switched on only if it fits in the browser's guaranteed
+// rules; the room left is shown under them (regional.js / shared.js ruleRoom) ----
+let listsUI = null;
+async function renderLists() {
+  if (listsUI) return listsUI.refresh();
+  const meta = await (await fetch(ext.runtime.getURL('rules/meta.json'))).json();
+  listsUI = await regionalUI({ box: $('regional'), note: $('regionalRoom'), meta, storage: ext.storage.local });
+}
+ext.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.lists && listsUI) listsUI.refresh(); });
 window.addEventListener('hashchange', showTab);
 
 // ---- Sites: the per-site modes chosen in the popup (Strict / Off, and the No hiding / Blocking only steps "Try fixing

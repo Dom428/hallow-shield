@@ -23,8 +23,23 @@ Shield aims to block like Brave Shields and uBlock Origin Lite, within what Mani
 - **Stats** (options page, or **Stats** in the popup): ads and trackers blocked per day for the last 30 days, top
   sites and top blocked hosts, and cookie banners answered - kept in the browser on your PC, never sent, with
   **Clear stats**. Blocked counts need one optional permission (see Honest limits).
+- **Regional lists (new in 1.9):** EasyList Germany, Liste FR, EasyList Italy, EasyList Spanish, EasyList Dutch and
+  EasyList Polish, for sites in those languages - each its own ruleset, **off by default**, switched on one by one
+  under **Advanced > Regional lists** in the popup or on the options page (**Lists**). A regional list's hiding
+  filters and page fixes only run while it is on (its pop-up and `$badfilter` filters stay inside it too). The browser
+  guarantees an extension 30,000 rules and the other lists take about 23,800 of them with every list on, so the
+  regional lists share what is left: the options page and the popup say how much room is left, and Shield refuses
+  (with a message saying how many rules the list needs and how many are left) to switch on a list that wouldn't fit -
+  switch another one off first. The build caps each regional list to that room, so any one of them fits on its own.
+- **Zapper preview (new in 1.9):** before you hide something, the zapper highlights **everything else its selector
+  matches** on the page, with the count ("Matches 7 elements - all 7 are highlighted and will be hidden"). Press
+  **Space** (or **Hold**) to keep the pick while you move to the panel, then narrow or widen the selector: **Left /
+  Right** (or **Fewer parents** / **More parents**) step along the element's path, every part of the selector (tag,
+  `#id`, each `.class`, `:nth-of-type()`) is a switch you can click off and on, and **Drop classes** leaves only tags,
+  ids and positions. The picked element always stays matched; what you see highlighted is what gets saved (and what
+  **Zap once** removes).
 - **Hide something on this page:** an element zapper like uBlock Origin's picker. Point at something, widen or narrow
-  the pick with the arrow keys (or the buttons), click, and it stays hidden on that site (saved as `site##selector` in
+  the pick with the Up / Down keys (or the buttons), click, and it stays hidden on that site (saved as `site##selector` in
   My filters). It works inside frames of the page's own site too ("Wider" from a frame's content picks the frame);
   a frame from another site is picked as a whole. **Zap once** removes it from this page only. The picker's panel lives in a closed shadow root, so pages
   can't restyle or break it; it is only injected into the tab when you click the button.
@@ -227,7 +242,7 @@ popup. Hallow Hub and Hallow Remote read what it writes.
   Chromium with the switch turned on and checks that a message reaches the host and that what is sent / written has
   the counts and no URLs (on Windows with the real bridge, elsewhere with `test/bridge-standin.mjs`). CI builds the
   bridge on Windows and packs it into both zips.
-- Tests: `npm test` (converter, scriptlets, the picker's selectors, My filters, the cookie-banner clicker, stats,
+- Tests: `npm test` (converter, scriptlets, the picker's selectors and (1.9) its preview / refine steps, the regional lists and the room left for them (with a sample build in a scratch folder), My filters, the cookie-banner clicker, stats,
   per-site modes and Strict rules), `npm run rules:sample && npm run e2e`
   (the real extension in Chromium against local test pages: blocking, redirects, `$removeparam`, `$csp`, procedural
   filters, scriptlets, a fake YouTube page, pause, levels, lists, the dynamic-rule fallback, cookie banners and
@@ -247,7 +262,8 @@ popup. Hallow Hub and Hallow Remote read what it writes.
 
 - Filter lists: uBlock filters (incl. Cookie notices and Annoyances) by Raymond Hill and contributors (GPLv3);
   EasyList, EasyPrivacy, EasyList Cookie List, Fanboy's Annoyances and Fanboy's Social by The EasyList authors and
-  Fanboy (GPLv3 / CC BY-SA 3.0); Peter Lowe's list. See [extension/LISTS-LICENSE.txt](extension/LISTS-LICENSE.txt).
+  Fanboy (GPLv3 / CC BY-SA 3.0); Peter Lowe's list; the regional lists EasyList Germany, Italy, Spanish, Dutch and
+  Polish (The EasyList authors and the lists' maintainers, GPLv3 / CC BY-SA 3.0) and Liste FR (CC BY-SA 3.0). See [extension/LISTS-LICENSE.txt](extension/LISTS-LICENSE.txt).
 - The approach follows [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) (GPLv3). Shield's converter,
   scriptlets, cookie-banner clicker, procedural filter engine, element picker and redirect stand-ins are its own code -
   no uBO code is included.

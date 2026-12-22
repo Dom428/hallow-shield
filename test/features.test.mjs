@@ -159,7 +159,7 @@ test('groups: cookie banners on by default, annoyances off, Advanced can still s
   const all = wantedRulesets({ level: 'optimal', lists: { 'fanboy-social': false }, annoyances: true }, ids, groupOf);
   assert.ok(all.includes('ublock-annoyances') && all.includes('fanboy-annoyances') && !all.includes('fanboy-social'));
   assert.ok(groupOn({}, 'main') && groupOn({}, 'cookies') && !groupOn({}, 'annoyances') && groupOn({ annoyances: true }, 'annoyances'));
-  for (const l of LISTS) assert.ok(['main', 'cookies', 'annoyances'].includes(cosmeticGroup(l)));
+  for (const l of LISTS) assert.ok(['main', 'cookies', 'annoyances'].includes(cosmeticGroup(l)) || (l.regional && cosmeticGroup(l) === l.id), l.id);   // 1.9: a regional list is its own group
   const mf = JSON.parse(read('../extension/manifest.json'));
   for (const r of mf.declarative_net_request.rule_resources) if (r.id !== 'popups') assert.equal(r.enabled, DEFAULT_ON.includes(r.id), r.id + ' enabled at install');
   assert.equal(mf.options_ui.page, 'options.html');

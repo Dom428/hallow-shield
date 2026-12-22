@@ -264,7 +264,7 @@ const result = p => p.evaluate(() => window.result);
 
 await step('every list is on except the annoyance lists (off by default); cookie-banner lists are on', async () => {
   assert.deepEqual((await enabled()).sort(), [...ALL_LISTS].sort());
-  assert.equal(EVERY_LIST.length, 13);
+  assert.equal(EVERY_LIST.length, 19);   // 1.9: + 6 regional lists (off by default)
   const ids = (await scripts()).map(c => c.id);
   assert.ok(ids.includes('shield-generic-cookies') && ids.some(i => i.startsWith('shield-sl-cookies-tld-')) && !ids.includes('shield-generic-annoyances'), ids.join(' '));
 });

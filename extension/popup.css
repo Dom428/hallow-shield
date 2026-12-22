@@ -55,3 +55,6 @@ footer { padding: 0 14px 12px; line-height: 1.45; }
 footer a { color: var(--muted); }
 p { margin: 8px 0 0; }
 p:empty { display: none; }
+/* 1.9: regional lists - a list that would not fit in the guaranteed rules is dimmed; the refusal note in red */
+#lists label.nofit span { opacity: .55; }
+#regionalRoom.bad { color: var(--bad); }

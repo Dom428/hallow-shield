@@ -3,6 +3,10 @@
 // CSS can't change it and the page's scripts can't reach it.
 //   hover: highlights an element and shows its selector      Up / W / "Wider": the parent
 //   Down / S / "Narrower": back towards what you pointed at     click / Enter: hide it    Esc: cancel
+// 1.9: a preview of everything the selector matches - every match on the page is highlighted, with the count - and the
+// selector can be narrowed or widened before it is saved: Space holds the pick (so the mouse can go to the panel),
+// Left / "Fewer parents" and Right / "More parents" step along the element's path, each part of the selector (tag, id,
+// class, :nth-of-type) is a switch, and "Drop classes" leaves only tags, ids and positions.
 // Hide: the rule is saved as "site##selector" in My filters (stored in the extension, on this PC). Zap once: the
 // element is removed from this page only and nothing is saved.
 // Frames: inside frames of the page's own origin the picker works as on the page itself (hover, wider / narrower -
@@ -35,23 +39,41 @@
     button { flex: 1; padding: 6px 4px; border: 0; border-radius: 7px; background: var(--panel2); color: var(--text); cursor: pointer; font-weight: 600; }
     button.go { background: var(--accent); color: var(--on-accent); }
     button:disabled { opacity: .5; cursor: default; }
-    .hint { color: var(--muted); font-size: 11px; margin-top: 6px; } .hint .verb { font-size: inherit; }
+    .hint { color: var(--muted); font-size: 11px; margin-top: 6px; } .hint .verb, .hint b { font-size: inherit; }
+    .marks { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+    .mark { position: fixed; pointer-events: none; border: 1px dashed var(--accent-text); background: rgba(240, 120, 32, .07); border-radius: 2px; }
+    .n.many { color: var(--accent-text); font-weight: 600; }
+    .path { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 6px; max-height: 120px; overflow: auto; }
+    .path .sep { color: var(--muted); font: 12px Consolas, monospace; padding: 0 2px; }
+    .path button.part { flex: none; padding: 2px 6px; border-radius: 5px; font: 11.5px Consolas, monospace; font-weight: 400; background: var(--bg); border: 1px solid var(--line); }
+    .path button.part.on { background: var(--panel2); border-color: var(--accent-text); color: var(--text); }
+    .path button.part:not(.on) { color: var(--muted); text-decoration: line-through; }
+    .row.small button { font-size: 12px; padding: 4px 4px; font-weight: 600; }
+    .held { color: var(--accent-text); font-size: 11px; font-weight: 600; margin-left: 6px; }
   </style>
+  <div class="marks"></div>
   <div class="box"></div>
   <div class="bar" role="dialog" aria-label="Hallow Shield element picker">
-    <div class="title"><b>HALLOW</b> SHIELD - <span class="what"></span></div>
+    <div class="title"><b>HALLOW</b> SHIELD - <span class="what"></span><span class="held" hidden>held</span></div>
     <div class="sel">Point at something on the page</div>
     <div class="n"></div>
+    <div class="path" aria-label="Parts of the selector (click one to leave it out or put it back)"></div>
+    <div class="row small"><button class="fewer" title="Leave out the outermost parent: matches more (Left)">Fewer parents</button>
+      <button class="more" title="Add the next parent: matches fewer (Right)">More parents</button><button class="drop" title="Leave out every class">Drop classes</button>
+      <button class="hold" title="Keep this pick while you move to this panel (Space)">Hold</button></div>
     <div class="row"><button class="wider" title="The element around it (Up)">Wider</button><button class="narrower" title="Back towards what you pointed at (Down)">Narrower</button>
       <button class="go" disabled></button><button class="cancel" title="Esc">Cancel</button></div>
-    <div class="hint">Up / Down: wider / narrower - click or Enter: <span class="verb"></span> - Esc: cancel</div>
+    <div class="hint">Up / Down: wider / narrower - <b>Space</b>: hold, then refine - Left / Right: fewer / more parents - click or Enter: <span class="verb"></span> - Esc: cancel</div>
   </div>`;
   const $ = s => root.querySelector(s);
-  const box = $('.box'), selBox = $('.sel'), count = $('.n'), go = $('.go');
+  const box = $('.box'), selBox = $('.sel'), count = $('.n'), go = $('.go'), marks = $('.marks'), pathBox = $('.path');
   let current = null;      // what will be hidden
   let pointed = null;      // what the mouse is on
   let trail = [];          // the way back down from "current" to "pointed" (for Narrower)
   let selector = null, curMode = mode;
+  let model = null;        // 1.9: the selector being refined (picker-core.js refineModel)
+  let held = false;        // 1.9: Space - the mouse no longer changes the pick
+  const MAX_MARKS = 300;   // highlight boxes drawn at most (the count is always the full one)
 
   function setMode(m) {
     curMode = m === 'zap' ? 'zap' : 'hide';
@@ -73,18 +95,51 @@
     }
     return { left: x, top: y, width: r.width, height: r.height };
   }
+  const place = (b, el) => { const r = pageRect(el); Object.assign(b.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: Math.max(r.width, 2) + 'px', height: Math.max(r.height, 2) + 'px' }); };
+  // a new element: its selector, as an editable model
   function show(el) {
     current = el;
-    if (!el) { box.style.display = 'none'; selector = null; selBox.textContent = 'Point at something on the page'; count.textContent = ''; go.disabled = true; return; }
-    const r = pageRect(el), countOf = countIn(el.ownerDocument);
-    Object.assign(box.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: Math.max(r.width, 2) + 'px', height: Math.max(r.height, 2) + 'px' });
-    selector = S.selectorFor(el, countOf);
+    if (!el) { model = null; return render(); }
+    const sel = S.selectorFor(el, countIn(el.ownerDocument));
+    model = sel ? S.refineModel(el, sel) : null;
+    render();
+  }
+  // the selector the model makes, every element it matches highlighted (the picked one with the solid box), the count
+  function render() {
+    const el = current;
+    marks.replaceChildren();
+    if (!el) { box.style.display = 'none'; selector = null; selBox.textContent = 'Point at something on the page'; count.textContent = ''; count.classList.remove('many'); pathBox.replaceChildren(); go.disabled = true; return; }
+    place(box, el);
+    selector = model ? S.buildSelector(model) : null;
+    let found = [];
+    if (selector) { try { found = [...el.ownerDocument.querySelectorAll(selector)]; } catch { selector = null; } }
+    if (selector && !found.includes(el)) selector = null;   // never: every edit keeps the picked element matched
     selBox.textContent = selector || '(this element can\'t be named)';
-    const n = selector ? countOf(selector) : 0;
+    for (const m of found.slice(0, MAX_MARKS)) { if (m === el) continue; const d = document.createElement('div'); d.className = 'mark'; place(d, m); marks.append(d); }
     const where = frameOf(el.ownerDocument) ? ' (in a frame)' : '';
-    count.textContent = selector ? (n === 1 ? 'Matches this element only' + where : `Matches ${n} elements${where}`) : '';
+    count.textContent = selector ? S.matchText(found.length, where) : '';
+    count.classList.toggle('many', found.length > 1);
+    renderPath();
     go.disabled = !selector;
   }
+  // the selector's parts as switches (outermost parent first)
+  function renderPath() {
+    pathBox.replaceChildren();
+    if (!model) return;
+    S.tokensOf(model).forEach((t, i) => {
+      if (i) { const sp = document.createElement('span'); sp.className = 'sep'; sp.textContent = '>'; pathBox.append(sp); }
+      for (const p of t.parts) {
+        const b = document.createElement('button'); b.className = 'part' + (p.on ? ' on' : ''); b.textContent = p.text;
+        b.title = p.on ? 'Leave out ' + p.text : 'Use ' + p.text; b.setAttribute('aria-pressed', p.on);
+        b.addEventListener('click', () => refine(S.toggle(model, t.step, p.key)));
+        pathBox.append(b);
+      }
+    });
+    $('.fewer').disabled = model.depth <= 1; $('.more').disabled = model.depth >= model.chain.length;
+  }
+  // an edit of the selector: holds the pick (the mouse would otherwise pick something else on the way to the panel)
+  function refine(m) { if (!current || !model) return; model = m; setHeld(true); render(); }
+  function setHeld(on) { held = !!on && !!current; $('.held').hidden = !held; $('.hold').textContent = held ? 'Release' : 'Hold'; }
   const ours = e => e.composedPath().includes(host);
   const pick = (doc, x, y) => {
     const el = doc.elementFromPoint(x, y);
@@ -108,7 +163,8 @@
   function commit() {
     if (!current || !selector) return;
     const sel = selector, el = current;
-    if (curMode === 'zap') { el.remove(); stop(); return; }
+    // zap once: what the preview showed (every match) goes, on this page only
+    if (curMode === 'zap') { let all = []; try { all = [...el.ownerDocument.querySelectorAll(sel)]; } catch { } for (const e of all.length ? all : [el]) e.remove(); stop(); return; }
     const doc = el.ownerDocument;
     for (const e of doc.querySelectorAll(sel)) e.style.setProperty('display', 'none', 'important');
     stop();
@@ -123,13 +179,14 @@
     host.remove();
     delete globalThis.__hallowShieldPicker;
   }
-  const reposition = () => { if (current) show(current); };
+  const reposition = () => { if (current) render(); };
   const swallow = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   const handlers = [
     ['mousemove', e => {
       if (ours(e)) return;
       const doc = (e.view && e.view.document) || document;
       const el = (doc === document && foreignAt(e.clientX, e.clientY)) || pick(doc, e.clientX, e.clientY);
+      if (held) return;
       if (el && el !== pointed) { pointed = el; trail = []; show(el); }
     }],
     ['click', e => { if (ours(e)) return; swallow(e); commit(); }],
@@ -143,6 +200,9 @@
       if (k === 'Escape') { swallow(e); stop(); return; }
       if (k === 'ArrowUp' || k === 'w' || k === 'W') { swallow(e); wider(); return; }
       if (k === 'ArrowDown' || k === 's' || k === 'S') { swallow(e); narrower(); return; }
+      if (k === ' ' || k === 'Spacebar') { swallow(e); setHeld(!held); return; }
+      if (k === 'ArrowLeft') { swallow(e); if (model) refine(S.shorter(model)); return; }
+      if (k === 'ArrowRight') { swallow(e); if (model) refine(S.longer(model)); return; }
       if (k === 'Enter') { swallow(e); commit(); }
     }],
   ];
@@ -185,6 +245,10 @@
   const frameTimer = setInterval(() => { listenAll(window); markForeign(); }, 1000);
   $('.wider').addEventListener('click', wider);
   $('.narrower').addEventListener('click', narrower);
+  $('.fewer').addEventListener('click', () => model && refine(S.shorter(model)));
+  $('.more').addEventListener('click', () => model && refine(S.longer(model)));
+  $('.drop').addEventListener('click', () => model && refine(S.dropClasses(model)));
+  $('.hold').addEventListener('click', () => setHeld(!held));
   go.addEventListener('click', commit);
   $('.cancel').addEventListener('click', stop);
   document.documentElement.appendChild(host);

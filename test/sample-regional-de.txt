@@ -1,0 +1,11 @@
+[Adblock Plus 2.0]
+! Version: test-de-1
+! Title: Hallow Shield test regional list (written for the tests - not EasyList Germany)
+||werbung.example^
+||banner.example/anzeige/*$image
+@@||werbung.example/erlaubt.js$script
+||popup-de.example^$popup
+||ads.example^$badfilter
+##.werbebanner
+zeitung.test##.anzeige
+zeitung.test##+js(nowebrtc)
