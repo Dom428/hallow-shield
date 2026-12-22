@@ -78,7 +78,8 @@ const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.t
 });
 const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 120000 }).catch(async e => { const p = await ctx.newPage(); await p.goto('chrome://extensions-internals').catch(() => { }); console.log((await p.textContent('body').catch(() => '')).slice(0, 4000)); throw e; });
 const until = async (f, ms) => { const t0 = Date.now(); for (;;) { if (await f()) return true; if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 200)); } };
-const LISTS = Object.keys(L);
+// 1.9: regional lists are off unless switched on and can't all fit at once - one is checked below
+const LISTS = Object.keys(L).filter(id => !id.startsWith('regional-'));
 const DEFAULT = LISTS.filter(id => L[id].defaultOn);
 assert.ok(DEFAULT.includes('easylist-cookies') && !DEFAULT.includes('fanboy-social'), 'cookie lists on by default, annoyances off');
 const loaded = async ids => {
@@ -122,6 +123,14 @@ console.log('enabled rulesets:', state.on.join(', '), `= ${enabledRules} rules; 
 console.log('content script errors:', JSON.stringify(state.scriptErrors));
 assert.ok(state.scripts >= 3 + meta.scriptlets.bundles, 'content scripts registered: ' + state.scripts);
 for (const id of LISTS) assert.ok(state.on.includes(id) || state.fallback[id]?.loaded > 0, id + ' neither enabled nor loaded as dynamic rules');
+// 1.9: switching on one regional list (EasyList Germany) loads it as well
+await sw.evaluate(async () => { const s = await chrome.storage.local.get('lists'); await chrome.storage.local.set({ lists: Object.assign({}, s.lists || {}, { 'regional-de': true }) }); });
+assert.ok(await until(async () => {
+  const on = await sw.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets());
+  const fb = (await sw.evaluate(async () => (await chrome.storage.local.get('fallback')).fallback)) || {};
+  return on.includes('regional-de') || fb['regional-de']?.loaded > 0;
+}, 30000), 'regional-de loads when switched on');
+console.log('regional-de switched on and loaded');
 
 // every regex rule accepted by the browser
 const regexes = [];
