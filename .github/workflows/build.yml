@@ -74,12 +74,12 @@ jobs:
         timeout-minutes: 5
         run: npm run smoke
       # 1.8: the previous release, from Shield's own GitHub release (sha256 pinned), to compare the split page fixes with
-      - name: The previous release (1.7) from Shield's GitHub release, sha256-checked
+      - name: The previous release (1.8) from Shield's GitHub release, sha256-checked
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
-          PREV: '1.7'
-          PREV_SHA: 8d9cf2f4f57dca0bed93e35d5a314662b1d5dde2689faeecf3422bba026005ba
+          PREV: '1.8'
+          PREV_SHA: e266ebd6ca088081f418da9e4e9530343eb9d25d22f7af6fdd2e8012f9bfb5e7
         run: |
           mkdir -p /tmp/prev && gh release download "v$PREV" -R "$GITHUB_REPOSITORY" -p "hallow-shield-chrome-$PREV.zip" -D /tmp/prev
           echo "$PREV_SHA  /tmp/prev/hallow-shield-chrome-$PREV.zip" | sha256sum -c -
